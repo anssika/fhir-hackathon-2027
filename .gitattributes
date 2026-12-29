@@ -1,0 +1,19 @@
+# Line-ending policy. This repo's scripts and config run INSIDE Linux containers,
+# so they must keep LF endings even when cloned on Windows — otherwise a CRLF
+# shebang makes the kernel look for an interpreter named "/bin/bash\r" and fail
+# with the misleading "required file not found".
+
+# Shell scripts executed in the container.
+*.sh            text eol=lf
+
+# IRIS session scripts and CPF merge files read by iris/irissession in the
+# container; CRLF can break parsing or embed stray \r in values.
+*.script        text eol=lf
+*.cpf           text eol=lf
+
+# ObjectScript source — compiled inside IRIS; keep LF for consistency.
+*.cls           text eol=lf
+
+# Apache Web Gateway config consumed in the Linux gateway container.
+web-gateway/CSP.conf    text eol=lf
+web-gateway/CSP.ini     text eol=lf
