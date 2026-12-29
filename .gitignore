@@ -1,0 +1,22 @@
+# IRIS license key for the licensed edition — provided per-machine, never committed
+# and never COPYed into the image (see CUSTOMIZE.md §7). Community needs no key.
+iris.key
+
+# IRIS runtime logs written into the bind-mounted repo root when the stack runs
+# (e.g. iris-main.log). Regenerated each run; never part of the scaffold.
+*.log
+
+# macOS Finder metadata.
+.DS_Store
+
+# Local Claude Code permission allowlist — personal, machine-specific session state
+# (settings.json is the shared one; .local.json is never committed).
+.claude/settings.local.json
+
+# Local developer-tooling config for the iris-agentic-dev MCP — points at this
+# machine's ports and carries the demo instance password; kept on disk (auto-discovery
+# misbehaves without it) but not shared.
+.iris-agentic-dev.toml
+
+# IDE config — editor/server definitions are per-developer.
+.vscode/

@@ -1,0 +1,5 @@
+# Application source goes here.
+#
+# The scaffold ships this directory EMPTY so it builds and runs with no app code
+# (the IRIS Dockerfile COPYs src/ and build.script imports it; both tolerate an
+# empty tree). A project drops its *.cls here; the scaffold itself carries none.

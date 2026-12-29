@@ -1,0 +1,30 @@
+; Build-phase ObjectScript session: import + compile sources, run app setup.
+; Runs once at image build time (see Dockerfile). Report real failures and
+; terminate non-zero so a broken build FAILS the image rather than shipping.
+;
+; CUSTOMIZE: replace fhir-hackathon-2027 throughout. The CSPSystem block + import pattern
+; below are reusable as-is; the "APP SETUP" section is a placeholder — replace it
+; with your own idempotent Setup.Configure() calls (and drop the parts you don't
+; need, e.g. extra namespaces).
+
+Zn "%SYS"
+
+; Align the CSPSystem account password with the instance password ("88=Yy") so the
+; Web Gateway container (see web-gateway/CSP.ini) can authenticate to the IRIS
+; superserver. Without this the gateway gets 403 Access Denied and returns 500.
+Set pwProps("Password")="sys"
+Set sc = ##class(Security.Users).Modify("CSPSystem",.pwProps)
+Write:'$System.Status.IsOK(sc) "CSPSystem password align FAILED: ",$System.Status.GetErrorText(sc),!
+Do:'$System.Status.IsOK(sc) $System.Process.Terminate($Job,1)
+Write:$System.Status.IsOK(sc) "CSPSystem password aligned OK",!
+
+; ---------------------------------------------------------------------------
+; APP SETUP (placeholder — replace with your project's imports + setup calls)
+; ---------------------------------------------------------------------------
+
+Zn "FHIRSERVER"
+
+; Import application source. Pattern: ImportDir(dir, "*.cls", "ck", .errs, 1).
+Do ##class(%SYSTEM.OBJ).ImportDir("/opt/fhir-hackathon-2027/src", "*.cls", "ck", .err, 1)
+
+Halt

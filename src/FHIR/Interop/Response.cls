@@ -1,0 +1,86 @@
+Include HS.FHIRServer
+
+/// <p>A journaled alternative to class <class>HS.FHIRServer.Interop.Response</class>.</p>
+///
+/// <p>The stock message carries its payload in a non-journaled
+/// <class>HS.SDA3.QuickStream</class> (invisible in the Message Viewer, lost at session
+/// end). This class stores the payload <b>inline</b> as a journaled, mirrorable,
+/// resendable <class>%Stream.GlobalCharacter</class>, converting to/from the stock
+/// message at the boundary via <method>FromHSResponse</method> / <method>ToHSResponse</method>.</p>
+///
+/// <p>To use this class on the dispatch path, you need to extend classes
+/// <class>HS.FHIRServer.Interop.Service</class> and <class>HS.FHIRServer.Interop.Operation</class>
+/// and possibly other interoperability classes accordingly.</p>
+///
+/// <p>For some insight on the use of class <class>HS.FHIRServer.Interop.Response</class>,
+/// take a look at the source code of class <class>HS.FHIRServer.RestHandler</class>.</p>
+Class FHIR.Interop.Response Extends HS.Util.EnsResponse [ StorageStrategy = "" ]
+{
+
+/// Pretty prints the payload if it is JSON. Set to 0 (false) to disable pretty printing.
+Parameter PRETTYPRINTJSON = 1;
+
+Property Response As HS.FHIRServer.API.Data.Response;
+
+/// Response payload.
+Property Payload As %Stream.GlobalCharacter;
+
+/// HTTP response Charset value.
+Property CharSet As %String;
+
+/// HTTP response Content-Type header.
+Property ContentType As %String(MAXLEN = 8192);
+
+ClassMethod FromHSResponse(response As HS.FHIRServer.Interop.Response) As FHIR.Interop.Response
+{
+	#Dim interopResponse As FHIR.Interop.Response = ..%New()
+
+	Set interopResponse.Response = response.Response
+	If (response.QuickStreamId '= "") {
+		Set tQuickStream = ##class(HS.SDA3.QuickStream).%OpenId(response.QuickStreamId)
+		If '$IsObject(tQuickStream) {
+			// (at lease today) HS.SDA3.QuickStream.%OpenId returns a live
+			// object even for an unresolvable id (so an absent payload reads as empty, not
+			// NULLOREF), meaning this guard rarely if ever fires.
+			$$$ThrowStatus($$$ERROR($$$GeneralError, "Could not open response QuickStream with id '" _ response.QuickStreamId _ "'"))
+		}
+		// Determine if the response is JSON, either by the ResponseFormatCode or by the ContentType header.
+		Set isJSON = (response.Response.ResponseFormatCode = $$$FHIRContentCodeJSON)
+		If 'isJSON && (response.Response.ResponseFormatCode = "") {
+			Set contentType = $ZConvert(response.ContentType, "L")
+			Set isJSON = (contentType [ "json")
+		}
+		// If the response is JSON and pretty printing is enabled, pretty print the payload before returning it.
+		If (..#PRETTYPRINTJSON && isJSON && (tQuickStream.Size > 0) && (tQuickStream.Size < 100000)) {
+			#Dim tPrettyStream As %Stream.GlobalCharacter = ##class(%Stream.GlobalCharacter).%New()
+			$$$ThrowOnError(##class(%JSON.Formatter).%New().FormatToStream(tQuickStream, .tPrettyStream))
+			Set interopResponse.Payload = tPrettyStream
+		}
+		Else {
+			// Return the stream as-is, without pretty printing.
+			Do interopResponse.Payload.CopyFrom(tQuickStream)
+		}
+	}
+	Set interopResponse.CharSet = response.CharSet
+	Set interopResponse.ContentType = response.ContentType
+
+	Return interopResponse
+}
+
+Method ToHSResponse() As HS.FHIRServer.Interop.Response
+{
+	#Dim response As HS.FHIRServer.Interop.Response = ##class(HS.FHIRServer.Interop.Response).%New()
+
+	Set response.Response = ..Response
+	If ($IsObject(..Payload) && (..Payload.Size)) {
+		#Dim tQuickStream As HS.SDA3.QuickStream = ##class(HS.SDA3.QuickStream).%New()
+		Do tQuickStream.CopyFrom(..Payload)
+		Set response.QuickStreamId = tQuickStream.%Id()
+	}
+	Set response.CharSet = ..CharSet
+	Set response.ContentType = ..ContentType
+
+	Return response
+}
+
+}

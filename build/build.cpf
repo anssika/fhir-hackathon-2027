@@ -1,0 +1,15 @@
+; CPF merge file applied as IRIS starts (ISC_CPF_MERGE_FILE in the Dockerfile).
+; Creates the databases + namespaces your app needs. CUSTOMIZE the names below,
+; or delete the [Actions] entries if your app runs in a stock namespace (USER).
+
+[Startup]
+; Instance password hash — this one encodes "sys" (demo only).
+; CUSTOMIZE: run the container and enter the new password twice when prompted:
+;   docker run --rm -it containers.intersystems.com/intersystems/passwordhash:1.1 -algorithm SHA512 -workfactor 10000
+PasswordHash=2fbe5c6d0259c7bac3638866a43efd89e807bf7b55b5e4f1ce7a166b928688dcaabcd471a86af9de163903b681c682f1e591d24dfc731cc731b819d2db749f74,127378f990f39260c2831202f505d433bf7d397581ee1252a676fbe86f1c83be5843e9395adff270b127c426e65ee84daa375087a8d92e3539ce7b92d38eac38,10000,SHA512
+
+[Actions]
+; One application database + namespace with interop enabled.
+CreateResource:Name=%DB_FHIRSERVER
+CreateDatabase:Name=FHIRSERVER,Directory=/usr/irissys/mgr/FHIRSERVER
+CreateNamespace:Name=FHIRSERVER,Globals=FHIRSERVER,Routines=FHIRSERVER,Interop=1

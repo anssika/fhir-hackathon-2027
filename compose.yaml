@@ -1,0 +1,42 @@
+# Two-container IRIS + Web Gateway scaffold.
+services:
+  iris:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: fhir-hackathon-2027:latest
+    container_name: fhir-hackathon-2027
+    #ports:
+    #  - "58040:52773"   # Private Web Server
+    volumes:
+      - type: bind
+        source: .
+        target: /opt/fhir-hackathon-2027
+      - type: bind
+        source: ./iris.key
+        target: /usr/irissys/mgr/iris.key
+        read_only: true
+    environment:
+      - IRIS_NAMESPACE=FHIRSERVER
+    command: ["-a", "/opt/fhir-hackathon-2027/startup/startup.sh"]
+
+  web-gateway:
+    # OPTIONAL GATEWAY: this service only starts when the `gateway` profile is active (see .env).
+    profiles: ["gateway"]
+    build:
+      context: .
+      dockerfile: web-gateway/Dockerfile
+    image: fhir-hackathon-2027-web-gateway:latest
+    container_name: fhir-hackathon-2027-web-gateway
+    init: true
+    depends_on:
+      - iris
+    ports:
+      - "58041:80"        # HTTP  (plain)
+      - "58042:58042"     # HTTPS
+    networks:
+      default:
+        aliases:
+          # Sibling containers resolve the advertised TLS host to the gateway here;
+          # the host resolves it via an /etc/hosts entry (see CUSTOMIZE.md).
+          - fhir-hackathon-2027.local

@@ -1,0 +1,47 @@
+; Runtime ObjectScript session: runs every time the container starts (compose
+; `command` -> startup.sh). Keep it idempotent and fast. Put build-once work in
+; build.script instead; put per-start work (fixups, cache warming) here.
+
+Zn "%SYS"
+; Set user accounts to not require a password change on next login (demo
+; convenience so you can log into the portal immediately). Remove for anything
+; with real accounts.
+Do ##class(Security.Users).UnExpireUserPasswords("*")
+
+Zn "FHIRSERVER"
+
+; Provision the connectathon organizers as %All admins with initial password
+; "muuta", forced to change it on first login. Runs in FHIRSERVER (where
+; Setup.Accounts is compiled and resolvable); CreateUser self-scopes to %SYS
+; internally. Execution order is still AFTER UnExpireUserPasswords above, so the
+; wildcard un-expire does not clear their forced-change flag. CreateUser is
+; idempotent (skip-if-exists), so a restart leaves an account a user has already
+; changed untouched.
+Set status = ##class(Setup.Accounts).CreateUser("anssi", "muuta", "%All", 1)
+Write:$System.Status.IsError(status) "Create user anssi FAILED: ",$System.Status.GetErrorText(status),!
+Do:$System.Status.IsError(status) $System.Process.Terminate($Job,1)
+
+Set status = ##class(Setup.Accounts).CreateUser("janne", "muuta", "%All", 1)
+Write:$System.Status.IsError(status) "Create user janne FAILED: ",$System.Status.GetErrorText(status),!
+Do:$System.Status.IsError(status) $System.Process.Terminate($Job,1)
+
+Set status = ##class(Setup.Accounts).CreateUser("kalle", "muuta", "%All", 1)
+Write:$System.Status.IsError(status) "Create user kalle FAILED: ",$System.Status.GetErrorText(status),!
+Do:$System.Status.IsError(status) $System.Process.Terminate($Job,1)
+
+Set status = ##class(Setup.Accounts).CreateUser("mikael", "muuta", "%All", 1)
+Write:$System.Status.IsError(status) "Create user mikael FAILED: ",$System.Status.GetErrorText(status),!
+Do:$System.Status.IsError(status) $System.Process.Terminate($Job,1)
+
+Set status = ##class(FHIR.ServerSetup.Installer).InstallEndpoint("FHIRSERVER", "/fhir/r4", "/fhir/r4")
+Write:$System.Status.IsError(status) "FHIR endpoint install FAILED: ",$System.Status.GetErrorText(status),!
+Do:$System.Status.IsError(status) $System.Process.Terminate($Job,1)
+
+Set status = ##class(Ens.Director).StartProduction("FHIRSERVERPKG.FoundationProduction")
+Write:$System.Status.IsError(status) "FHIRSERVER production start FAILED: ",$System.Status.GetErrorText(status),!
+Do:$System.Status.IsError(status) $System.Process.Terminate($Job,1)
+
+; The HS FHIRServer installer checks that the business service exists
+Set status = ##class(FHIR.ServerSetup.Installer).SetServiceConfigName("FHIRSERVER", "/fhir/r4", "FHIR_API")
+Write:$System.Status.IsError(status) "FHIR endpoint install FAILED: ",$System.Status.GetErrorText(status),!
+Do:$System.Status.IsError(status) $System.Process.Terminate($Job,1)
