@@ -47,6 +47,10 @@ ClassMethod OnPreHTTP() As %Boolean [ ServerOnly = 1 ]
 ClassMethod OnPage() As %Status
 {
 	Set tUser = ..Esc($Username)
+	// Is an external URL configured? When it is, the landing-page link is rendered as the
+	// canonical absolute URL and the client-side rewrite is skipped; when blank, we fall
+	// back to the request-derived guess plus the location-based rewrite script.
+	Set tConfigured = (##class(Hackathon.Config).ExternalOrigin() '= "")
 
 	// Handle a create POST before rendering. tOK drives the success banner,
 	// tErr the error banner; a plain GET leaves both falsy and shows neither.
@@ -60,14 +64,14 @@ ClassMethod OnPage() As %Status
 	Write "<html lang=""en""><head>",!
 	Write "<meta charset=""utf-8"">",!
 	Write "<meta name=""viewport"" content=""width=device-width, initial-scale=1"">",!
-	Write "<title>Participants &middot; FHIR Admin Console</title>",!
+	Write "<title>Participants &middot; Connectathon FHIR Admin Console</title>",!
 	Write "<link rel=""stylesheet"" href=""Hackathon.Style.cls"">",!
 	Write "</head><body>",!
 
 	// Banner + context strip — identical chrome to the landing page.
 	Write "<header class=""banner"">",!
 	Write "<div class=""banner-accent""></div>",!
-	Write "<div class=""banner-title"">FHIR Admin Console</div>",!
+	Write "<div class=""banner-title"">Connectathon FHIR Admin Console</div>",!
 	Write "<nav class=""banner-nav""><a href=""Hackathon.AdminConsole.cls"">Home</a></nav>",!
 	Write "<a class=""btn-logout"" href=""Hackathon.AdminConsole.cls?IRISLogout=end"">Logout</a>",!
 	Write "</header>",!
@@ -78,7 +82,7 @@ ClassMethod OnPage() As %Status
 	Write "<nav class=""leftnav"">",!
 	Write "<div class=""nav-group-title"">Hackathon</div>",!
 	Write "<a class=""nav-item active"" href=""Hackathon.Participants.cls"">Participants</a>",!
-	Write "<a class=""nav-item"" href=""Hackathon.Welcome.cls"">Participant landing page</a>",!
+	Write "<a class=""nav-item"" href=""Hackathon.Welcome.cls"" target=""_blank"" rel=""noopener"">Participant landing page<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "<div class=""nav-group-title"">Portal</div>",!
 	Write "<a class=""nav-item"" href=""",..#USERSURL,""" target=""_blank"" rel=""noopener"">Users / Security<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "<a class=""nav-item"" href=""",..#PRODUCTIONURL,""" target=""_blank"" rel=""noopener"">Production config<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
@@ -95,7 +99,11 @@ ClassMethod OnPage() As %Status
 		Write "<p class=""cred"">",tNewPass,"</p>",!
 		Write "<p class=""muted"">The participant will be required to change this password at first login.</p>",!
 		Write "<p>Then point them at the <strong>participant landing page</strong> &mdash; it has the FHIR base address, how to authenticate, and copy-ready examples to get started:</p>",!
-		Write "<p><a class=""addr landing"" href=""Hackathon.Welcome.cls"" target=""_blank"" rel=""noopener"">",..Esc(..LandingURL()),"</a></p>",!
+		// href + text both the landing URL. When configured this is the canonical absolute
+		// URL and is final; when blank it is a request-derived guess the inline script below
+		// overwrites. Escaped once and reused (the Host header is client-supplied).
+		Set tLanding = ..Esc(..LandingURL())
+		Write "<p><a class=""addr landing"" href=""",tLanding,""" target=""_blank"" rel=""noopener"">",tLanding,"</a></p>",!
 		Write "</div></section>",!
 	} ElseIf tErr '= "" {
 		Write "<section class=""panel panel-err"">",!
@@ -141,12 +149,13 @@ ClassMethod OnPage() As %Status
 	Write "</main>",!
 	Write "</div>",!
 
-	// When a participant was just created, the success banner shows the landing-page
-	// URL. The server-rendered value is a best-effort fallback (the external
-	// scheme/host is ambiguous behind the Web Gateway); this script overwrites every
-	// .landing element with the real URL derived from the browser's own location, so
-	// it is correct whether reached directly or via the gateway's HTTP/HTTPS ports.
-	If tOK {
+	// When a participant was just created, the success banner shows the landing-page URL.
+	// If an external URL is configured, the server already rendered the canonical absolute
+	// URL and nothing more is needed. Otherwise the server value is a best-effort fallback
+	// (the external scheme/host is ambiguous behind the Web Gateway) and this script
+	// overwrites every .landing element with the real URL derived from the browser's own
+	// location, correct whether reached directly or via the gateway's HTTP/HTTPS ports.
+	If tOK, 'tConfigured {
 		Write "<script>",!
 		Write "(function(){var u=location.href.replace(/[^/]*(\?.*)?$/,'')+'Hackathon.Welcome.cls';var e=document.getElementsByClassName('landing');for(var i=0;i<e.length;i++){e[i].textContent=u;e[i].href=u;}})();",!
 		Write "</script>",!
@@ -156,16 +165,28 @@ ClassMethod OnPage() As %Status
 	Return $$$OK
 }
 
-/// Best-effort absolute URL of the participant landing page
-/// (<class>Hackathon.Welcome</class>), used as the no-script fallback in the
-/// create-success banner (the inline script replaces it with a URL derived from the
-/// browser's real location). Built from the current request the same way
-/// <class>Hackathon.Welcome</class>.<method>GuessBase</method> is: prefer the
-/// <b>Host</b> header, honour <b>X-Forwarded-Proto</b>, else the request scheme. The
-/// path is the CSP app directory of this request plus <b>Hackathon.Welcome.cls</b>.
-/// Caller HTML-escapes it (the Host header is client-supplied).
+/// Absolute URL of the participant landing page (<class>Hackathon.Welcome</class>) for
+/// the create-success banner. When an external URL is configured
+/// (<class>Hackathon.Config</class>.<method>ExternalOrigin</method>) it is the canonical
+/// origin plus this request's CSP app directory plus <b>Hackathon.Welcome.cls</b> &mdash;
+/// final, no client-side rewrite. When blank it is a best-effort guess (the inline
+/// script then replaces it from the browser's real location), built from the request the
+/// same way <class>Hackathon.Welcome</class>.<method>GuessBase</method> is: prefer the
+/// <b>Host</b> header, honour <b>X-Forwarded-Proto</b>, else the request scheme. Caller
+/// HTML-escapes it (the Host header is client-supplied).
 ClassMethod LandingURL() As %String [ Private ]
 {
+	// This page and Hackathon.Welcome share a CSP app directory: everything up to the last
+	// slash of the request URL, plus the landing-page class.
+	Set tReqUrl = %request.URL
+	Set tDir = $Extract(tReqUrl, 1, $Length(tReqUrl) - $Length($Piece(tReqUrl, "/", $Length(tReqUrl, "/"))))
+
+	// Configured origin wins: canonical scheme/host/port + this app's dir + landing class.
+	Set tOrigin = ##class(Hackathon.Config).ExternalOrigin()
+	If tOrigin '= "" {
+		Return tOrigin_tDir_"Hackathon.Welcome.cls"
+	}
+
 	Set tScheme = $Select(%request.Secure:"https", 1:"http")
 	Set tFwd = %request.GetCgiEnv("HTTP_X_FORWARDED_PROTO")
 	Set:tFwd'="" tScheme = tFwd
@@ -180,10 +201,6 @@ ClassMethod LandingURL() As %String [ Private ]
 	}
 	Set:tHost="" tHost = "your-fhir-server"
 
-	// This page and Hackathon.Welcome share a CSP app directory; take everything up to
-	// the last slash of the request URL and append the landing-page class.
-	Set tUrl = %request.URL
-	Set tDir = $Extract(tUrl, 1, $Length(tUrl) - $Length($Piece(tUrl, "/", $Length(tUrl, "/"))))
 	Return tScheme_"://"_tHost_tDir_"Hackathon.Welcome.cls"
 }
 

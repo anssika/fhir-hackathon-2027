@@ -1,12 +1,12 @@
 # fhir-hackathon-2027
 
 A shared **FHIR R4 server** for the participants of the **Self Reported Data
-Hackathon 2027**. It is infrastructure the teams build *against*, not an app:
+Hackathon 2027**. It is infrastructure the teams build against
 during the event, participants point their own apps at this server to
 
-1. **demonstrate FHIR integration** — exchange data with other systems over a
-   standard FHIR API, and
-2. **persist data** — use the server's FHIR repository as their backing store.
+1. **persist data** — use the server's FHIR repository as their backing store, and
+2. **demonstrate FHIR integration** — exchange data with other systems over a
+   standard FHIR API.
 
 It runs as a two-container Docker stack built on **InterSystems IRIS for Health**:
 
@@ -18,6 +18,14 @@ It runs as a two-container Docker stack built on **InterSystems IRIS for Health*
 
 > Architecture, conventions, and the development process live in `CLAUDE.md`,
 > `process/PROCESS.md`, and the class docs under `src/`.
+
+## Contents
+
+- [Endpoints](#endpoints)
+- [Containers](#containers)
+- [Working inside the container](#working-inside-the-container)
+- [Deploying to production](#deploying-to-production)
+- [Notes](#notes)
 
 ## Endpoints
 
@@ -39,7 +47,7 @@ All commands run from the repository root.
 ### Build
 
 ```bash
-DOCKER_BUILDKIT=1 docker compose build
+docker compose build
 ```
 
 The image build *is* the install: it creates the `FHIRSERVER` database + namespace,
@@ -59,7 +67,7 @@ endpoint to the FHIR business service — idempotently, on every start.
 To rebuild and start in one step:
 
 ```bash
-DOCKER_BUILDKIT=1 docker compose up -d --build
+docker compose up -d --build
 ```
 
 ### Stop
@@ -116,6 +124,90 @@ To start in this project's namespace, pass it:
 ```bash
 docker exec -it fhir-hackathon-2027 iris session IRIS -U FHIRSERVER
 ```
+
+## Deploying to production
+
+The defaults are tuned for a zero-config local/hackathon run: a well-known instance
+password, forced-change demo organizer accounts, and a self-signed TLS cert. Before
+putting this on a real machine with a DNS name, work through the checklist below.
+
+### 1. Change the instance password (`sys` → something safe)
+
+The demo instance password is **`sys`**, and it appears in **three files** that must
+stay in agreement — the IRIS instance, the `CSPSystem` account it aligns, and the Web
+Gateway that authenticates with it. Change all three together:
+
+| File | What to change |
+|------|----------------|
+| `build/build.cpf` | `PasswordHash=…` — the hashed **instance** password. Do **not** paste a plaintext password here; generate a hash (see below) and replace the whole line's value. |
+| `build/build.script` | `Set pwProps("Password")="sys"` — the plaintext password the build assigns to the **`CSPSystem`** account, which must match the instance password so the gateway can authenticate. |
+| `web-gateway/CSP.ini` | `Password=sys` under `[SYSTEM_INDEX]` — the password the **Web Gateway** presents to the IRIS superserver as `CSPSystem`. |
+
+Generate the hash for `build/build.cpf` with InterSystems' `passwordhash` image (it
+prompts for the new password twice):
+
+```bash
+docker run --rm -it containers.intersystems.com/intersystems/passwordhash:1.1 \
+  -algorithm SHA512 -workfactor 10000
+```
+
+Because `build.cpf` and `build.script` are baked in at **image build time**, changing
+the password requires a **full rebuild** (`docker compose up -d --build`), not just a
+restart. `CSP.ini` is read by the gateway container at start.
+
+> If you run **IRIS-only** (gateway profile off), `web-gateway/CSP.ini` is irrelevant
+> and you only touch the first two files — but then no external client authenticates as
+> `CSPSystem`, so the two must still agree for the Management Portal/CSP to work.
+
+### 2. Configure `.env`
+
+- **`EXTERNAL_BASE_URL`** — set to the externally advertised origin participants will
+  use (e.g. `https://fhir.example.org`). This drives the admin console's participant
+  links and the landing page's FHIR base address. A default port (`:443`/`:80`) is
+  dropped automatically; leave it blank only for local use. See the inline comments in
+  `.env` for the exact rules.
+- **`TLS_HOST`** — set to your real FQDN. It drives the self-signed cert's CN/SAN (if
+  you don't bring your own cert) and the gateway's compose network alias.
+- **`COMPOSE_PROFILES`** — keep `gateway` on for a licensed edition (no private web
+  server); only turn it off for a community edition serving IRIS directly.
+
+`.env` is read at container (re)creation time, so an edit takes effect on
+`docker compose up -d` — **no rebuild needed**.
+
+### 3. Provide TLS certificates
+
+By default the gateway generates a **self-signed** cert at start (CN/SAN from
+`TLS_HOST`). For production, serve a **CA-issued** cert instead:
+
+1. put the leaf cert + key in `./web-gateway/certs/` named exactly **`server.crt`** and
+   **`server.key`** (git-ignored — they are secrets; leaf cert only, no chain file);
+2. recreate the gateway with `docker compose up -d` — **no rebuild needed**.
+
+The entrypoint copies the mounted cert into place on every start, so a renewed cert is
+picked up on restart. The private key never leaves the host and the running container.
+See the TLS note under [Notes](#notes) for how the opt-in-by-content mount works.
+
+### 4. What else
+
+- **Replace / remove the demo organizer accounts.** `startup/startup.script`
+  provisions fixed `%All` admin accounts (`anssi`, `janne`, `kalle`, `mikael`) with the
+  initial password **`muuta`**, forced to change at first login. Edit this list to your
+  real organizers — or remove it and provision accounts out-of-band. Every account here
+  is a full `%All` administrator.
+- **Remove the password-change convenience.** `startup/startup.script` runs
+  `UnExpireUserPasswords("*")`, which clears the forced-password-change flag on **all**
+  accounts on every start — a demo convenience that is a security downgrade in
+  production. Remove that line so new accounts keep their change-on-first-login flag.
+- **Licensed edition key.** A licensed image needs `iris.key` at the repo root
+  (git-ignored, never baked into the image). Confirm it is present and valid on the
+  deployment host.
+- **Lock down exposure.** Review the published ports in `compose.yaml` — expose only
+  the gateway's HTTPS port publicly, and avoid exposing the IRIS superserver (`1972`)
+  or the Management Portal to the open internet. The Management Portal and `/fhir/r4`
+  share the instance; protect both.
+- **Rebuild from a clean state** after the password change: `docker compose up -d
+  --build`. Then verify HTTPS serves your CA cert and the admin console links show your
+  `EXTERNAL_BASE_URL`.
 
 ## Notes
 

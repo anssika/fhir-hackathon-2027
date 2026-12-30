@@ -18,6 +18,10 @@ services:
         read_only: true
     environment:
       - IRIS_NAMESPACE=FHIRSERVER
+      # Externally advertised base URL (scheme://host[:port]) the console pages render
+      # participant-facing links from. Blank by default -> pages derive from the browser's
+      # location (fine locally). Set in .env for a DNS deployment. See .env for the rules.
+      - EXTERNAL_BASE_URL=${EXTERNAL_BASE_URL:-}
     command: ["-a", "/opt/fhir-hackathon-2027/startup/startup.sh"]
 
   web-gateway:

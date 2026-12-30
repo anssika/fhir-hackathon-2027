@@ -14,12 +14,17 @@
 /// <p><b>Base-address resolution.</b> The externally visible base URL is ambiguous
 /// server-side: behind the Web Gateway IRIS sees a plain-HTTP request whose CGI
 /// host/port need not match what the browser used, and the scheme is terminated at
-/// the proxy. The one component that always knows the true origin is the browser, so
-/// the page renders a best-effort base from the request (works with scripting off)
-/// and a small inline script overwrites every <b>.base</b> element with
-/// <code>location.origin + "/fhir/r4"</code> — correct whether reached directly on
-/// <code>:58000</code>, over the gateway's HTTP <code>:58041</code>, or its HTTPS
-/// <code>:58042</code>. The same script backs the per-command <em>Copy</em> buttons.</p>
+/// the proxy. Resolution therefore has two modes. When an external URL is
+/// <em>configured</em> (<class>Hackathon.Config</class>.<method>ExternalOrigin</method>,
+/// from the <code>EXTERNAL_BASE_URL</code> env var) that canonical origin wins and is
+/// rendered verbatim &mdash; so every participant sees the same deployed address no
+/// matter how they reached this page, and no client-side rewrite runs. When it is blank
+/// (the local/hackathon default) the page falls back to a best-effort base from the
+/// request (works with scripting off) and a small inline script overwrites every
+/// <b>.base</b> element with <code>location.origin + "/fhir/r4"</code> &mdash; correct
+/// whether reached directly on <code>:58000</code>, over the gateway's HTTP
+/// <code>:58041</code>, or its HTTPS <code>:58042</code>. The per-command
+/// <em>Copy</em> buttons are always wired.</p>
 Class Hackathon.Welcome Extends %CSP.Page
 {
 
@@ -43,9 +48,15 @@ ClassMethod OnPreHTTP() As %Boolean [ ServerOnly = 1 ]
 ClassMethod OnPage() As %Status
 {
 	Set tUser = ..Esc($Username)
-	// Server-side best-effort base (overwritten by the inline script when scripting
-	// is on); HTML-escaped because it derives from the client-supplied Host header.
-	Set tBase = ..Esc(..GuessBase())
+	// Base URL. A configured external origin (EXTERNAL_BASE_URL) is canonical and wins
+	// for everyone; when blank we fall back to a best-effort base from the request that
+	// the inline script then overwrites with the browser's own origin. tConfigured drives
+	// whether that rewrite script is emitted at all.
+	Set tOrigin = ##class(Hackathon.Config).ExternalOrigin()
+	Set tConfigured = (tOrigin '= "")
+	Set tRaw = $Select(tConfigured:tOrigin_..#FHIRBASE, 1:..GuessBase())
+	// HTML-escaped: the configured value and the client-supplied Host header both reach HTML.
+	Set tBase = ..Esc(tRaw)
 
 	Write "<!DOCTYPE html>",!
 	Write "<html lang=""en""><head>",!
@@ -133,10 +144,14 @@ ClassMethod OnPage() As %Status
 	Write "</main>",!
 	Write "</div>",!
 
-	// Inline script: overwrite every .base with the browser's true origin, and back
-	// the Copy buttons. Single-quoted throughout so no double-quote escaping is needed.
+	// Inline script: back the Copy buttons always; overwrite every .base with the
+	// browser's true origin ONLY when no external URL is configured (otherwise the
+	// configured canonical base, already rendered, must stand). Single-quoted
+	// throughout so no double-quote escaping is needed.
 	Write "<script>",!
-	Write "(function(){var b=location.origin+'",..#FHIRBASE,"';var e=document.getElementsByClassName('base');for(var i=0;i<e.length;i++){e[i].textContent=b;}})();",!
+	If 'tConfigured {
+		Write "(function(){var b=location.origin+'",..#FHIRBASE,"';var e=document.getElementsByClassName('base');for(var i=0;i<e.length;i++){e[i].textContent=b;}})();",!
+	}
 	Write "function fhCopy(btn){var pre=btn.parentNode.getElementsByTagName('pre')[0];navigator.clipboard.writeText(pre.innerText).then(function(){var t=btn.textContent;btn.textContent='Copied!';setTimeout(function(){btn.textContent=t;},1200);});}",!
 	Write "</script>",!
 
@@ -144,8 +159,9 @@ ClassMethod OnPage() As %Status
 	Return $$$OK
 }
 
-/// Best-effort base URL from the current request, used only as the no-script fallback
-/// (the inline script replaces it with the browser's real origin). Prefers the
+/// Best-effort base URL from the current request, used only when no external URL is
+/// configured (<class>Hackathon.Config</class>) and then only as the no-script
+/// fallback (the inline script replaces it with the browser's real origin). Prefers the
 /// <b>Host</b> header (it carries the port the client actually used) over
 /// <b>SERVER_NAME</b>/<b>SERVER_PORT</b>; honours <b>X-Forwarded-Proto</b> if a proxy
 /// set it, else falls back to the request's own scheme. Returns origin + FHIRBASE;

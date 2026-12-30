@@ -51,14 +51,14 @@ ClassMethod OnPage() As %Status
 	Write "<html lang=""en""><head>",!
 	Write "<meta charset=""utf-8"">",!
 	Write "<meta name=""viewport"" content=""width=device-width, initial-scale=1"">",!
-	Write "<title>FHIR Admin Console</title>",!
+	Write "<title>Connectathon FHIR Admin Console</title>",!
 	Write "<link rel=""stylesheet"" href=""Hackathon.Style.cls"">",!
 	Write "</head><body>",!
 
 	// Top banner: white, teal left accent, outlined-indigo Logout on the right.
 	Write "<header class=""banner"">",!
 	Write "<div class=""banner-accent""></div>",!
-	Write "<div class=""banner-title"">FHIR Admin Console</div>",!
+	Write "<div class=""banner-title"">Connectathon FHIR Admin Console</div>",!
 	Write "<nav class=""banner-nav""><a href=""Hackathon.AdminConsole.cls"">Home</a></nav>",!
 	Write "<a class=""btn-logout"" href=""Hackathon.AdminConsole.cls?IRISLogout=end"">Logout</a>",!
 	Write "</header>",!
@@ -71,7 +71,7 @@ ClassMethod OnPage() As %Status
 	Write "<nav class=""leftnav"">",!
 	Write "<div class=""nav-group-title"">Hackathon</div>",!
 	Write "<a class=""nav-item"" href=""Hackathon.Participants.cls"">Participants</a>",!
-	Write "<a class=""nav-item"" href=""Hackathon.Welcome.cls"">Participant landing page</a>",!
+	Write "<a class=""nav-item"" href=""Hackathon.Welcome.cls"" target=""_blank"" rel=""noopener"">Participant landing page<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "<div class=""nav-group-title"">Portal</div>",!
 	Write "<a class=""nav-item"" href=""",..#USERSURL,""" target=""_blank"" rel=""noopener"">Users / Security<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "<a class=""nav-item"" href=""",..#PRODUCTIONURL,""" target=""_blank"" rel=""noopener"">Production config<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!

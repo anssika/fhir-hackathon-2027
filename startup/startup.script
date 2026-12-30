@@ -10,6 +10,13 @@ Do ##class(Security.Users).UnExpireUserPasswords("*")
 
 Zn "FHIRSERVER"
 
+; Externally advertised base URL for the web console pages (see .env / compose
+; EXTERNAL_BASE_URL and Hackathon.Config). Stored into the FHIRSERVER global that
+; Hackathon.Config reads, every start, so an edited .env + restart takes effect with
+; no image rebuild. Env var unset/blank -> store "" -> the pages fall back to deriving
+; the address from the browser's own location (the local/hackathon default).
+Set ^Hackathon.Config("ExternalBaseURL") = $System.Util.GetEnviron("EXTERNAL_BASE_URL")
+
 ; Provision the connectathon organizers as %All admins with initial password
 ; "muuta", forced to change it on first login. Runs in FHIRSERVER (where
 ; Setup.Accounts is compiled and resolvable); CreateUser self-scopes to %SYS
