@@ -187,7 +187,26 @@ The entrypoint copies the mounted cert into place on every start, so a renewed c
 picked up on restart. The private key never leaves the host and the running container.
 See the TLS note under [Notes](#notes) for how the opt-in-by-content mount works.
 
-### 4. What else
+### 4. Provide the licensed key (`iris.key`)
+
+A **licensed** IRIS for Health edition (the default `IRIS_IMAGE` in the `Dockerfile`)
+needs a valid license key. A **community** edition does not — skip this step if you
+run a community image.
+
+The key is **git-ignored** (`.gitignore`), so it is deliberately **not** in a clone —
+place it on the deployment host yourself:
+
+1. copy your license file to the repo root as exactly **`iris.key`**;
+2. start the stack with `docker compose up -d`.
+
+`compose.yaml` bind-mounts `./iris.key` read-only into the IRIS container at
+`/usr/irissys/mgr/iris.key`. Because it is a **bind mount, the file must exist before
+you start** — if `iris.key` is missing, Docker creates a directory in its place and
+IRIS fails to activate the license. The `Dockerfile` also offers it as a build-time
+secret (`--mount=type=secret,id=iris_key`), so the key is never baked into the image;
+it lives only on the host and in the running container.
+
+### 5. What else
 
 - **Replace / remove the demo organizer accounts.** `startup/startup.script`
   provisions fixed `%All` admin accounts (`anssi`, `janne`, `kalle`, `mikael`) with the
@@ -198,9 +217,6 @@ See the TLS note under [Notes](#notes) for how the opt-in-by-content mount works
   `UnExpireUserPasswords("*")`, which clears the forced-password-change flag on **all**
   accounts on every start — a demo convenience that is a security downgrade in
   production. Remove that line so new accounts keep their change-on-first-login flag.
-- **Licensed edition key.** A licensed image needs `iris.key` at the repo root
-  (git-ignored, never baked into the image). Confirm it is present and valid on the
-  deployment host.
 - **Lock down exposure.** Review the published ports in `compose.yaml` — expose only
   the gateway's HTTPS port publicly, and avoid exposing the IRIS superserver (`1972`)
   or the Management Portal to the open internet. The Management Portal and `/fhir/r4`

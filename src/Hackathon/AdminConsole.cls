@@ -20,6 +20,16 @@
 Class Hackathon.AdminConsole Extends %CSP.Page
 {
 
+/// Interop Message Viewer for this project's production, served by the FHIRSERVER
+/// interop CSP app (same app as <var>PRODUCTIONURL</var>). Relative so it resolves
+/// against whatever host/port the console was reached on.
+Parameter MESSAGEVIEWERURL = "/csp/healthshare/fhirserver/EnsPortal.MessageViewer.zen";
+
+/// FHIR Server Management UI (resource/endpoint administration), served by the
+/// <b>/csp/fhir-management</b> app. Relative so it resolves against the console's own
+/// host/port.
+Parameter FHIRMGMTURL = "/csp/fhir-management/home";
+
 /// Users/Security portal page (the Zen page class is <b>Users</b> on this instance —
 /// confirmed against the running container, not guessed). The leading <b>%</b> of
 /// the class name is URL-encoded as <b>%25</b>.
@@ -73,6 +83,8 @@ ClassMethod OnPage() As %Status
 	Write "<a class=""nav-item"" href=""Hackathon.Participants.cls"">Participants</a>",!
 	Write "<a class=""nav-item"" href=""Hackathon.Welcome.cls"" target=""_blank"" rel=""noopener"">Participant landing page<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "<div class=""nav-group-title"">Portal</div>",!
+	Write "<a class=""nav-item"" href=""",..#MESSAGEVIEWERURL,""" target=""_blank"" rel=""noopener"">Message Viewer<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
+	Write "<a class=""nav-item"" href=""",..#FHIRMGMTURL,""" target=""_blank"" rel=""noopener"">FHIR Server Management<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "<a class=""nav-item"" href=""",..#USERSURL,""" target=""_blank"" rel=""noopener"">Users / Security<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "<a class=""nav-item"" href=""",..#PRODUCTIONURL,""" target=""_blank"" rel=""noopener"">Production config<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "</nav>",!

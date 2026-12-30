@@ -23,6 +23,12 @@
 Class Hackathon.Participants Extends %CSP.Page
 {
 
+/// Interop Message Viewer (same target as the landing page's nav).
+Parameter MESSAGEVIEWERURL = "/csp/healthshare/fhirserver/EnsPortal.MessageViewer.zen";
+
+/// FHIR Server Management UI (same target as the landing page's nav).
+Parameter FHIRMGMTURL = "/csp/fhir-management/home";
+
 /// Users/Security portal page (same target as the landing page's nav).
 Parameter USERSURL = "/csp/sys/sec/%25CSP.UI.Portal.Users.zen";
 
@@ -84,6 +90,8 @@ ClassMethod OnPage() As %Status
 	Write "<a class=""nav-item active"" href=""Hackathon.Participants.cls"">Participants</a>",!
 	Write "<a class=""nav-item"" href=""Hackathon.Welcome.cls"" target=""_blank"" rel=""noopener"">Participant landing page<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "<div class=""nav-group-title"">Portal</div>",!
+	Write "<a class=""nav-item"" href=""",..#MESSAGEVIEWERURL,""" target=""_blank"" rel=""noopener"">Message Viewer<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
+	Write "<a class=""nav-item"" href=""",..#FHIRMGMTURL,""" target=""_blank"" rel=""noopener"">FHIR Server Management<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "<a class=""nav-item"" href=""",..#USERSURL,""" target=""_blank"" rel=""noopener"">Users / Security<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "<a class=""nav-item"" href=""",..#PRODUCTIONURL,""" target=""_blank"" rel=""noopener"">Production config<span class=""newtab"" aria-hidden=""true"">&#8599;</span></a>",!
 	Write "</nav>",!
