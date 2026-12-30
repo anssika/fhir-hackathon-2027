@@ -129,9 +129,11 @@ docker exec -it fhir-hackathon-2027 iris session IRIS -U FHIRSERVER
   warning). For production, serve a **CA-issued** cert instead:
   1. put the leaf cert + key in `./web-gateway/certs/` named exactly `server.crt` and
      `server.key` (git-ignored — they are secrets);
-  2. uncomment the `./web-gateway/certs:/certs:ro` volume on `web-gateway` in
-     `compose.yaml`;
-  3. recreate the gateway (`docker compose up -d` — **no rebuild needed**).
+  2. recreate the gateway (`docker compose up -d` — **no rebuild needed**).
+
+  The `./web-gateway/certs:/certs:ro` mount is always on, but opt-in by content: with
+  the dir empty (fresh clone has only `.gitkeep`) the gateway stays self-signed, so the
+  default is still zero-config.
 
   The entrypoint copies the mounted cert into place every start, so a renewed cert is
   picked up on restart. Leaf cert only (no intermediate chain file). The private key

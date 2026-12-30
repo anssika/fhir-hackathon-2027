@@ -39,11 +39,13 @@ services:
     ports:
       - "58041:80"        # HTTP  (plain)
       - "58042:58042"     # HTTPS
-    # PRODUCTION: to serve a CA-issued cert, drop server.crt + server.key into
-    # ./web-gateway/certs/ and uncomment the mount below, then recreate the gateway
-    # (no rebuild). Absent, entrypoint.sh generates a self-signed cert. See README.
-    #volumes:
-    #  - ./web-gateway/certs:/certs:ro
+    # TLS cert source. Always mounted, but opt-in by content: to serve a CA-issued
+    # cert, drop server.crt + server.key into ./web-gateway/certs/ and recreate the
+    # gateway (no rebuild). On a fresh clone that dir holds only .gitkeep, so
+    # entrypoint.sh finds no cert and generates a self-signed one — zero-config
+    # default preserved. See README.
+    volumes:
+      - ./web-gateway/certs:/certs:ro
     networks:
       default:
         aliases:
