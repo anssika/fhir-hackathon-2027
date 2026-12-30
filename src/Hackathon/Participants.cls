@@ -104,7 +104,9 @@ ClassMethod OnPage() As %Status
 		Write "<div class=""panel-header"">Participant created</div>",!
 		Write "<div class=""panel-body"">",!
 		Write "<p>Account <strong>",..Esc(tNewUser),"</strong> was created with role <code>",..#PARTICIPANTROLE,"</code>. Write down the initial password &mdash; it is shown <strong>only once</strong>:</p>",!
-		Write "<p class=""cred"">",tNewPass,"</p>",!
+		// Escaped defensively: GenPassword today emits only A-Z, but this is a dynamic
+		// HTML sink and must not depend on that invariant holding forever.
+		Write "<p class=""cred"">",..Esc(tNewPass),"</p>",!
 		Write "<p class=""muted"">The participant will be required to change this password at first login.</p>",!
 		Write "<p>Then point them at the <strong>participant landing page</strong> &mdash; it has the FHIR base address, how to authenticate, and copy-ready examples to get started:</p>",!
 		// href + text both the landing URL. When configured this is the canonical absolute
@@ -147,8 +149,11 @@ ClassMethod OnPage() As %Status
 		For i = 1:1:tN {
 			Set tRow = tRows(i)
 			Set tLast = $ListGet(tRow, 2)
-			Set:tLast="" tLast = "&mdash;"
-			Write "<tr><td>",..Esc($ListGet(tRow, 1)),"</td><td class=""muted"">",..Esc(tLast),"</td></tr>",!
+			// Escape the real value (data); for an empty last-login write the &mdash;
+			// entity as raw HTML -- it is markup, not data, so it must NOT go through Esc
+			// (that would turn the "&" into "&amp;" and show the literal text "&mdash;").
+			Set tLastCell = $Select(tLast="":"&mdash;", 1:..Esc(tLast))
+			Write "<tr><td>",..Esc($ListGet(tRow, 1)),"</td><td class=""muted"">",tLastCell,"</td></tr>",!
 		}
 	}
 	Write "</tbody></table>",!

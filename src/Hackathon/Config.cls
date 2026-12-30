@@ -18,6 +18,14 @@
 /// default port for the scheme omitted (<code>:80</code> for http, <code>:443</code> for
 /// https) &mdash; so callers can append a fixed path (<code>/fhir/r4</code>, the console
 /// pages) without worrying about shape.</p>
+///
+/// <p><b>Operator contract.</b> Configure an <em>origin only</em> &mdash; scheme + host
+/// + optional port, no path. A path is passed through rather than rejected, so a
+/// mis-configured value like <code>https://h/foo</code> yields a plausible-but-wrong
+/// endpoint (<code>https://h/foo/fhir/r4</code>) instead of a loud error. A bracketed
+/// IPv6 literal host (<code>https://[::1]:443</code>) is likewise <b>not</b> supported by
+/// the port-stripping &mdash; use a hostname. Neither case is realistic for a DNS
+/// deployment, but do not configure them.</p>
 Class Hackathon.Config
 {
 
