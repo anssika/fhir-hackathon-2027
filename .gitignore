@@ -6,6 +6,12 @@ iris.key
 # (e.g. iris-main.log). Regenerated each run; never part of the scaffold.
 *.log
 
+# Production TLS cert + key for the Web Gateway, supplied per-deployment and mounted
+# at /certs (see compose.yaml). Secrets — never committed. The dir itself is kept via
+# its .gitkeep so the mount path exists.
+/web-gateway/certs/*
+!/web-gateway/certs/.gitkeep
+
 # macOS Finder metadata.
 .DS_Store
 

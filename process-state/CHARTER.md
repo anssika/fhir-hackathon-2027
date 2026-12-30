@@ -8,9 +8,9 @@
 > One-glance status. Claude keeps this current whenever an iteration's status
 > changes. A fresh session reads this first to know where we stand.
 
-- **Current iteration:** 005-participant-welcome (**done** 2026-12-29)
-- **Step:** complete — a participant-facing landing page `Hackathon.Welcome` (`%CSP.Page` at `/csp/healthshare/fhirserver/Hackathon.Welcome.cls`): congratulates the participant, advertises the FHIR base address (browser-origin-corrected), states Basic auth is the only/required mechanism, warns about the shared repository, gives two copy-ready `curl` examples (metadata + Patient search, placeholder credentials), and links the FHIR-interactions docs. Linked from the admin console nav; styling via the shared `Hackathon.Style`. Compiled into the running container then rebuilt from source via an authoritative `--build`. See `iterations/005-participant-welcome.md` → **Verify**.
-- **Next action:** start **iteration 006** — elicit its goal and write the iteration doc. Scope is open (backlog intentionally open — participants' needs drive it); candidates might include participant-account management (disable/delete/reset-password) or FHIR-side features, but confirm at the elicit gate before drafting. — Carry-over (from 002, not a bug): organizer accounts (`anssi` etc.) carry the forced-password-change flag, so they 401 on Basic auth until changed via a browser portal login; `_SYSTEM`/`sys` works.
+- **Current iteration:** 006-tls-cert-byo (**done** 2026-12-30)
+- **Step:** complete — the Web Gateway now resolves its TLS cert at **container start** (new `web-gateway/entrypoint.sh` wrapper that `exec`s the base image's compiled `/startWebGateway`): a bring-your-own CA-issued leaf cert mounted at `/certs` (`server.crt`+`server.key`) is used if present, else a self-signed cert is generated (CN/SAN from `TLS_HOST`), else the existing one is kept. Private key never baked into the image; BYO swap needs only a recreate (no rebuild). `TLS_HOST` (`.env`) is one knob for the self-signed identity + the compose network alias. Optional `/certs:ro` mount is commented-out by default (zero-config preserved). All three modes verified live against the rebuilt stack. See `iterations/006-tls-cert-byo.md` → **Verify**.
+- **Next action:** start **iteration 007** — elicit its goal and write the iteration doc. Backlog intentionally open (participants' needs drive it); confirm scope at the elicit gate before drafting. — Carry-over (from 002, not a bug): organizer accounts (`anssi` etc.) carry the forced-password-change flag, so they 401 on Basic auth until changed via a browser portal login; `_SYSTEM`/`sys` works.
 
 ## Purpose / goal
 
@@ -100,7 +100,11 @@ docs under `src/`; this section is the shape those build toward.
    page (congratulations, FHIR base address, Basic-auth-only notice, shared-repository
    etiquette, copy-ready metadata + Patient-search `curl` examples, FHIR-interactions
    docs link), linked from the admin console. *(done)*
-6. _(future)_ — added as needs become clear.
+6. 006-tls-cert-byo — Web Gateway TLS cert resolved at container start: bring-your-own
+   CA-issued leaf cert (mounted `/certs`) if present, else self-signed (CN/SAN from
+   `TLS_HOST`), else keep existing. Key never baked into the image; BYO swap needs only
+   a recreate. Keeps the zero-config self-signed default. *(done)*
+7. _(future)_ — added as needs become clear.
 
 ## Status log
 
@@ -109,3 +113,4 @@ docs under `src/`; this section is the shape those build toward.
 - [x] 003 — web-ui *(done 2026-12-29 — redesigned on `%CSP.Page`, trimmed to the 2-link landing page; the `%CSP.REST` build gave browsers no login)*
 - [x] 004 — participant-accounts-ui *(done 2026-12-29 — `Hackathon.Participants` list + create-from-username, one-time password, `%DB_FHIRSERVER` + forced change)*
 - [x] 005 — participant-welcome *(done 2026-12-29 — `Hackathon.Welcome` participant landing page: base address, Basic-auth notice, shared-repo etiquette, copy-ready curl examples, docs link)*
+- [x] 006 — tls-cert-byo *(done 2026-12-30 — Web Gateway TLS cert resolved at start via `entrypoint.sh`: BYO CA-issued leaf (`/certs` mount) / self-signed (`TLS_HOST`) / keep; key never in the image; zero-config default kept; all three modes verified live)*

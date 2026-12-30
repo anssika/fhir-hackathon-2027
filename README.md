@@ -123,6 +123,20 @@ docker exec -it fhir-hackathon-2027 iris session IRIS -U FHIRSERVER
   Gateway. With it off, only the `iris` service runs — community editions can serve
   IRIS's private web server directly (publish its port in `compose.yaml`); licensed
   editions have no private web server and need the gateway.
+- **TLS cert — self-signed by default, bring-your-own in production.** By default the
+  gateway generates a self-signed cert at container start (CN/SAN from `TLS_HOST` in
+  `.env`), so HTTPS on `:58042` works with zero config (clients accept the browser
+  warning). For production, serve a **CA-issued** cert instead:
+  1. put the leaf cert + key in `./web-gateway/certs/` named exactly `server.crt` and
+     `server.key` (git-ignored — they are secrets);
+  2. uncomment the `./web-gateway/certs:/certs:ro` volume on `web-gateway` in
+     `compose.yaml`;
+  3. recreate the gateway (`docker compose up -d` — **no rebuild needed**).
+
+  The entrypoint copies the mounted cert into place every start, so a renewed cert is
+  picked up on restart. Leaf cert only (no intermediate chain file). The private key
+  is never baked into the image — it lives only on the host and in the running
+  container.
 - **Container safety.** Both containers may hold demo state that isn't
   build-reproducible. Prefer `stop`/`start` over `down` unless you intend a reset.
 - **Licensed editions** need `iris.key` at the repo root (git-ignored, never baked

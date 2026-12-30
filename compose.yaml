@@ -31,12 +31,22 @@ services:
     init: true
     depends_on:
       - iris
+    environment:
+      # Advertised TLS host — drives the self-signed cert's CN/SAN and the network
+      # alias below. A mounted CA-issued cert (see volumes) carries its own host and
+      # ignores this. Defaulted so the stack runs zero-config.
+      - TLS_HOST=${TLS_HOST:-fhir-hackathon-2027.local}
     ports:
       - "58041:80"        # HTTP  (plain)
       - "58042:58042"     # HTTPS
+    # PRODUCTION: to serve a CA-issued cert, drop server.crt + server.key into
+    # ./web-gateway/certs/ and uncomment the mount below, then recreate the gateway
+    # (no rebuild). Absent, entrypoint.sh generates a self-signed cert. See README.
+    #volumes:
+    #  - ./web-gateway/certs:/certs:ro
     networks:
       default:
         aliases:
           # Sibling containers resolve the advertised TLS host to the gateway here;
-          # the host resolves it via an /etc/hosts entry (see CUSTOMIZE.md).
-          - fhir-hackathon-2027.local
+          # the host resolves it via an /etc/hosts entry (see README).
+          - ${TLS_HOST:-fhir-hackathon-2027.local}

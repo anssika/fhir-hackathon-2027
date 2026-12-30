@@ -1,0 +1,2 @@
+# Mount point for a production CA-issued TLS cert. Drop server.crt + server.key here
+# and uncomment the /certs mount in compose.yaml. Both files are git-ignored (secrets).
