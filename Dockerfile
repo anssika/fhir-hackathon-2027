@@ -16,18 +16,25 @@ COPY build/ /opt/fhir-hackathon-2027/build/
 # Copy application source code.
 COPY src/ /opt/fhir-hackathon-2027/src/
 
-# Databases/namespaces to create as IRIS starts (merged into the CPF).
-ENV ISC_CPF_MERGE_FILE=/opt/fhir-hackathon-2027/build/build.cpf
-
 # Build phase: start IRIS, merge the CPF, run the build script, then stop.
+#
+# ISC_CPF_MERGE_FILE is set INLINE on the build-phase `iris start` only — never as
+# an image-wide ENV. The CPF's [Actions] create the FHIRSERVER database + interop
+# namespace and its [Startup] sets the instance PasswordHash; all of that is a
+# one-time, build-time install baked into the image. If the var were a persistent
+# ENV, every runtime container start would re-merge the CPF and re-run
+# CreateNamespace:Interop=1 against the already-existing healthcare namespace,
+# re-triggering HS Foundation namespace activation (re-bootstrapping FHIR metadata)
+# on every boot — slow and, under disk pressure, a source of <FILEFULL> corruption.
+# Runtime per-start work belongs in startup/startup.script instead.
 
 # Plain version (no BuildKit secret support) — equivalent when no key is supplied:
 
-#RUN iris start IRIS && \
+#RUN ISC_CPF_MERGE_FILE=/opt/fhir-hackathon-2027/build/build.cpf iris start IRIS && \
 #    ./build/build.sh && \
 #    iris stop IRIS quietly
 
 RUN --mount=type=secret,id=iris_key,target=/usr/irissys/mgr/iris.key \
-	iris start IRIS && \
+	ISC_CPF_MERGE_FILE=/opt/fhir-hackathon-2027/build/build.cpf iris start IRIS && \
 	./build/build.sh && \
 	iris stop IRIS quietly
